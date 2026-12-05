@@ -20,8 +20,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env file
+# env file（backend-nest/.env.* 由其自身 .gitignore 的 .env.* 覆盖；这里兜底根目录可能的 .env.*）
 .env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -44,6 +46,27 @@ yarn-error.log*
 
 # backend-nest（运行时产物）
 /backend-nest/logs/
+/backend-nest/backend.log
+
+# clinic 性能分析产物（doctor/bubbleprof/flame 报告与 trace 数据，压测现场产物不入库）
+.clinic/
+/backend-nest/.clinic/
+node_trace.*.log
+/backend-nest/node_trace.*.log
+/backend-nest/isolate-*.v8.log
+/backend-nest/isolate-*.log
+
+# 压测临时脚本（scenario2/bubbleprof-run/single-latency：个人调试用，非项目正式资产）
+/backend-nest/scenario2.sh
+/backend-nest/bubbleprof-run.sh
+/backend-nest/single-latency.sh
+
+# AI 助手工作目录（各工具的本地技能/缓存，不入库）
+/backend-nest/.agents/
+/backend-nest/.cursor/
+/backend-nest/.devin/
+.screenshots/
+.trae/
 
 # frontend-vue 构建产物走全局 dist/ 条目
 

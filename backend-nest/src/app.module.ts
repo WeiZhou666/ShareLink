@@ -12,6 +12,16 @@ import { AnnouncementModule } from './announcement/announcement.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { EmailModule } from './email/email.module';
 import { AppConfigModule } from './config/config.module';
+
+// 全局限流阈值：默认 60s/100 次；压测时在 .env（或启动环境）写 THROTTLE_LIMIT=9999 拉高
+// （docs/性能调优全景.md 第九节场景一①的标准做法）；生产不设该变量 → 维持默认值
+const throttlerLimit = Number(process.env.THROTTLE_LIMIT);
+const THROTTLERS = [
+  {
+    ttl: 60_000,
+    limit: Number.isFinite(throttlerLimit) && throttlerLimit > 0 ? throttlerLimit : 100,
+  },
+];
 import { StorageModule } from './share/storage/storage.module';
 import { UsersModule } from './users/users.module';
 import { ShareModule } from './share/share.module';
@@ -41,8 +51,8 @@ import { createWinstonConfig } from '../config/winston.config';
     PrismaModule,
     // ④ 邮件（@Global）：激活码/重置邮件投递出口，MAIL_DELIVERY 切换 log|smtp 模式
     EmailModule,
-    // ⑤ 全局限流：默认 60 秒内最多 100 次，敏感接口用 @Throttle 单独收紧（如登录 20 次/5分钟）
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    // ⑤ 全局限流：默认 60 秒内最多 100 次（THROTTLE_LIMIT 可覆盖，压测用），敏感接口用 @Throttle 单独收紧（如登录 20 次/5分钟）
+    ThrottlerModule.forRoot(THROTTLERS),
     // ⑥ 定时任务（@Cron 装饰器所在服务，如过期 refresh 会话清理）
     ScheduleModule.forRoot(),
     // ⑥ 认证模块（内部 import RedisModule 供黑名单使用）

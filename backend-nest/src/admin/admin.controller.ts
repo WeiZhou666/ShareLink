@@ -148,9 +148,10 @@ export class AdminController {
   /**
    * 待展示公告列表：App.vue 管理员登录后轮询弹窗用。
    * :id 是公告定义 id（如 "s3_cors_update"），不是 UUID——不挂 ParseUUIDPipe
+   * 压测方式见 docs/性能调优全景.md 第九节（主流：合法身份登录拿 token + THROTTLE_LIMIT 环境变量放大限流）
    */
-  @Get('notices/pending')
   @ApiOperation({ summary: '待展示的管理员公告' })
+  @Get('notices/pending')
   listPendingNotices() {
     return this.adminNoticeService.getPendingNotices();
   }
