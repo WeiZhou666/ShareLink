@@ -30,6 +30,9 @@ export class PrismaService
     const url = new URL(process.env.DATABASE_URL!);
     if (!url.searchParams.has('prepareCacheLength')) {
       url.searchParams.set('prepareCacheLength', '128'); // 缓存 128 条预编译语句（本应用全部查询模型远小于此）
+      // [A/B 实验·池容量] 30 连接：验证「连接池串行化」是当前吞吐天花板（10 连接模型预测 ~166 RPS，30 连接应破 400）
+      url.searchParams.set('connectionLimit', '30');
+      url.searchParams.set('connection_limit', '30'); // 兼容两种参数名，未被识别的会被忽略
     }
     super({ adapter: new PrismaMariaDb(url.toString()) });
   }
