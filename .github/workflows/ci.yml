@@ -26,6 +26,7 @@ jobs:
           cache: npm                  # npm 缓存：第二次起 npm ci 快一倍
           cache-dependency-path: backend-nest/package-lock.json
       - run: npm ci
+      - run: npx prisma generate      # 类型感知 lint 依赖 client 生成物：缺了它 @prisma/client 全是 error type，类型规则直接爆炸
       - run: npm run lint             # 0 error 才过（warning 放行，no-unsafe-* 存量警告不阻断）
 
   test:
