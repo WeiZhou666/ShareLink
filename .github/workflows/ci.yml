@@ -8,9 +8,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, development]   # 实际开发分支（文档示例写 develop，以仓库现状为准）
   pull_request:
-    branches: [main, develop]
+    branches: [main, development]
 
 jobs:
   lint:
