@@ -14,6 +14,7 @@ on:
     branches: [main, development]   # 实际开发分支（文档示例写 develop，以仓库现状为准）
   pull_request:
     branches: [main, development]
+  workflow_dispatch:                # 允许手动触发（首次部署预演/补救重跑用）
 
 # workflow 级 env：对所有 job 生效（env-loader 的键位约定；.env.* 被 gitignore，CI 靠这里供值）
 env:
@@ -85,3 +86,50 @@ jobs:
       - run: npx tsc --noEmit         # 类型检查不过 = 构建必挂，提前拦截
       - run: npm test                 # jest（脚本自带 cross-env NODE_ENV=test）
       - run: npm run build            # 验证 dist 产物真能造出来（deploy 的前提；产物本身在 CI 用完即弃）
+
+  deploy:
+    # 路线 B（docs/CI-CD方案.md 第五节 5.2）：GitHub 构建镜像推 GHCR → SSH 上服务器 compose pull + up -d
+    # 服务器不再现场构建（2核2G 解放）；迁移在重启之前——backend 容器入口自带 npx prisma db push
+    needs: [lint, test]               # 三关全绿才部署
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                 # 推镜像到 GHCR（job 级覆盖 workflow 级的只读）
+    steps:
+      - uses: actions/checkout@v4
+      # 登录 GHCR 用内置 GITHUB_TOKEN，不需要手动配 Secret
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # backend 多阶段 Dockerfile：argon2 编译 / nest build 全在 runner 上完成
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./backend-nest
+          push: true
+          tags: |
+            ghcr.io/weizhou666/sharelink-backend:latest
+            ghcr.io/weizhou666/sharelink-backend:${{ github.sha }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./frontend-vue
+          push: true
+          tags: |
+            ghcr.io/weizhou666/sharelink-frontend:latest
+            ghcr.io/weizhou666/sharelink-frontend:${{ github.sha }}
+      # 上服务器拉新镜像并滚动重建；compose 只重建镜像变了的 backend/frontend，mysql/redis/minio 不动
+      # 前提：服务器已克隆仓库且 .env / config.production.yaml 就位（此前手动部署已完成）
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd ${{ secrets.SERVER_PROJECT_DIR }}
+            git pull
+            docker compose pull backend frontend
+            docker compose up -d --remove-orphans
+            docker image prune -f
+            docker compose ps
