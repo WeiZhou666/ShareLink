@@ -1,0 +1,71 @@
+# CI 流水线 —— docs/CI-CD方案.md 第四节 4.1 的 monorepo 落地版
+# 与文档 YAML 的两处差异（仓库根 = ShareLink，backend-nest 是子目录）：
+#   ① 每个 job 加 defaults.run.working-directory: backend-nest（checkout/setup-node 不受影响）
+#   ② setup-node 补 cache-dependency-path: backend-nest/package-lock.json（npm 缓存按这个锁文件建键）
+# 连接串说明：Prisma 7 的 CLI 经 prisma.config.ts 复用应用的 env-loader——CI 里 .env.* 被 gitignore
+# 不存在，dotenv 加载自动跳过，DATABASE_URL 由下面的 DB_* 五键派生（buildDatabaseUrl()），与文档 YAML 一致
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-nest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm                  # npm 缓存：第二次起 npm ci 快一倍
+          cache-dependency-path: backend-nest/package-lock.json
+      - run: npm ci
+      - run: npm run lint             # 0 error 才过（warning 放行，no-unsafe-* 存量警告不阻断）
+
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-nest
+    services:                         # ★ 一次性依赖容器：job 结束即销毁，比共享测试库干净
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: citest
+          MYSQL_DATABASE: sharelink
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -pcitest"
+          --health-interval=5s --health-timeout=3s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      NODE_ENV: test                  # env-loader 按 .env.test 的键位约定校验（文件本身被 gitignore，靠这里的 env 键供值）
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306                   # service 容器映射到 runner 的 localhost，无端口冲突
+      DB_USER: root
+      DB_PASS: citest
+      DB_NAME: sharelink
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      JWT_SECRET: ci_only_test_secret
+      MAIL_DELIVERY: log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend-nest/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate      # client 生成物不进 git（.gitignore 挡了），不先生成 jest 会报 did not initialize
+      - run: npx prisma migrate deploy # 按迁移顺序建表（与生产同机制；基线迁移 0_init 已入库）
+      - run: npx tsc --noEmit         # 类型检查不过 = 构建必挂，提前拦截
+      - run: npm test                 # jest（脚本自带 cross-env NODE_ENV=test）
