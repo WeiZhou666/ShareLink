@@ -28,6 +28,15 @@ env:
   JWT_SECRET: ci_only_test_secret
   MAIL_DELIVERY: log
 
+# 最小权限：工作流默认继承仓库写权限，显式收敛为只读（CI 只需要拉代码）
+permissions:
+  contents: read
+
+# 同分支连推多 commit 只跑最新一轮，旧 run 自动取消（省时间省额度）
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -75,3 +84,4 @@ jobs:
       - run: npx prisma migrate deploy # 按迁移顺序建表（与生产同机制；基线迁移 0_init 已入库）
       - run: npx tsc --noEmit         # 类型检查不过 = 构建必挂，提前拦截
       - run: npm test                 # jest（脚本自带 cross-env NODE_ENV=test）
+      - run: npm run build            # 验证 dist 产物真能造出来（deploy 的前提；产物本身在 CI 用完即弃）
