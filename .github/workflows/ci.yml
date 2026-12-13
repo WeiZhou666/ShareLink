@@ -1,9 +1,12 @@
 # CI 流水线 —— docs/CI-CD方案.md 第四节 4.1 的 monorepo 落地版
-# 与文档 YAML 的两处差异（仓库根 = ShareLink，backend-nest 是子目录）：
+# 与文档 YAML 的三处差异（仓库根 = ShareLink，backend-nest 是子目录）：
 #   ① 每个 job 加 defaults.run.working-directory: backend-nest（checkout/setup-node 不受影响）
 #   ② setup-node 补 cache-dependency-path: backend-nest/package-lock.json（npm 缓存按这个锁文件建键）
-# 连接串说明：Prisma 7 的 CLI 经 prisma.config.ts 复用应用的 env-loader——CI 里 .env.* 被 gitignore
-# 不存在，dotenv 加载自动跳过，DATABASE_URL 由下面的 DB_* 五键派生（buildDatabaseUrl()），与文档 YAML 一致
+#   ③ env 块提升到 workflow 级（两个 job 共享）：Prisma 7 的 CLI 经 prisma.config.ts 复用应用的
+#      env-loader，而 env-loader 被 import 时就执行 zod fail-fast 校验（JWT_SECRET/DB_*/REDIS_* 缺一
+#      直接 process.exit(1)）——lint job 跑 prisma generate 也过这道闸，所以 env 不能只写在 test job
+# 连接串说明：CI 里 .env.* 被 gitignore 不存在，dotenv 加载自动跳过，DATABASE_URL 由 DB_* 五键
+# 派生（buildDatabaseUrl()），与文档 YAML 一致
 name: CI
 
 on:
@@ -11,6 +14,19 @@ on:
     branches: [main, development]   # 实际开发分支（文档示例写 develop，以仓库现状为准）
   pull_request:
     branches: [main, development]
+
+# workflow 级 env：对所有 job 生效（env-loader 的键位约定；.env.* 被 gitignore，CI 靠这里供值）
+env:
+  NODE_ENV: test
+  DB_HOST: 127.0.0.1
+  DB_PORT: 3306                     # service 容器映射到 runner 的 localhost，无端口冲突
+  DB_USER: root
+  DB_PASS: citest
+  DB_NAME: sharelink
+  REDIS_HOST: 127.0.0.1
+  REDIS_PORT: 6379
+  JWT_SECRET: ci_only_test_secret
+  MAIL_DELIVERY: log
 
 jobs:
   lint:
@@ -47,17 +63,6 @@ jobs:
       redis:
         image: redis:7-alpine
         ports: ['6379:6379']
-    env:
-      NODE_ENV: test                  # env-loader 按 .env.test 的键位约定校验（文件本身被 gitignore，靠这里的 env 键供值）
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306                   # service 容器映射到 runner 的 localhost，无端口冲突
-      DB_USER: root
-      DB_PASS: citest
-      DB_NAME: sharelink
-      REDIS_HOST: 127.0.0.1
-      REDIS_PORT: 6379
-      JWT_SECRET: ci_only_test_secret
-      MAIL_DELIVERY: log
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
