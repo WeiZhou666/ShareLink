@@ -22,7 +22,16 @@ export class PrismaService
     @Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger,
   ) {
     // DATABASE_URL 由 config/env-loader 保证已注入（main.ts 首个 import），此处断言非空
-    super({ adapter: new PrismaMariaDb(process.env.DATABASE_URL!) });
+    //
+    // 性能要点：mariadb 适配器的 normalizeConfig 会把未显式声明的 prepareCacheLength
+    // 强制置 0（node_modules/@prisma/adapter-mariadb/dist/index.js L501-517），
+    // 等效关闭预编译语句缓存——每条 SQL 执行 = PREPARE + EXECUTE + CLOSE 三轮 DB 往返。
+    // 显式声明后命中缓存的查询只需一轮 EXECUTE；压测实测见 docs/性能调优全景.md 第九节。
+    const url = new URL(process.env.DATABASE_URL!);
+    if (!url.searchParams.has('prepareCacheLength')) {
+      url.searchParams.set('prepareCacheLength', '128'); // 缓存 128 条预编译语句（本应用全部查询模型远小于此）
+    }
+    super({ adapter: new PrismaMariaDb(url.toString()) });
   }
 
   async onModuleInit() {
