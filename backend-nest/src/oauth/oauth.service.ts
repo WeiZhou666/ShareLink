@@ -18,7 +18,6 @@ import {
 } from './provider/oauth-provider.interface';
 import { GithubProvider } from './provider/github.provider';
 import { LocalOidcProvider } from './provider/local-oidc.provider';
-import { GenericOidcProvider } from './provider/generic-oidc.provider';
 
 /** state 键前缀：oauth:state:{provider}:{state}，5 分钟一次性（回调 getDel） */
 const STATE_TTL_SECONDS = 300;

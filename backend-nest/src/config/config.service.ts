@@ -66,10 +66,19 @@ export class AppConfigService implements OnModuleInit {
       if (!yaml) return;
       for (const variable of CONFIG_VARIABLES) {
         const [category, name] = variable.key.split('.');
-        const value = yaml[category]?.[name];
-        // 只认清单里存在的变量（yaml 里的未知键忽略），String() 统一转字符串存取
+        // yaml 标量值类型联合：显式声明后 typeof 窄化才生效（unknown 会卡住 no-base-to-string 的类型分析）
+        const value = yaml[category]?.[name] as
+          string | number | boolean | object | null | undefined;
+        // 只认清单里存在的变量（yaml 里的未知键忽略）：字符串原样存取；对象 JSON 字符串化（避免 String() 产出 "[object Object]"）；其余原始值 String() 转字符串
         if (value !== undefined && value !== null)
-          this.yamlOverrides.set(variable.key, String(value));
+          this.yamlOverrides.set(
+            variable.key,
+            typeof value === 'string'
+              ? value
+              : typeof value === 'object'
+                ? JSON.stringify(value)
+                : String(value),
+          );
       }
       if (this.yamlOverrides.size > 0) {
         this.logger.info(

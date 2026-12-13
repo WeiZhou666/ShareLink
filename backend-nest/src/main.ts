@@ -65,4 +65,8 @@ async function bootstrap() {
   );
 }
 
-bootstrap();
+// 启动失败兜底：bootLogger 落盘错误后 exit(1)，交给 PM2/K8s 拉起重启（Node 篇 Q8 的 uncaughtException 兜底同思路）
+bootstrap().catch((err: unknown) => {
+  bootLogger.error('应用启动失败', err);
+  process.exit(1);
+});

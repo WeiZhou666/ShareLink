@@ -1,5 +1,3 @@
-import type { User } from '@prisma/client';
-
 /**
  * access JWT 的 payload（jwtService.sign 的入参 + iat/exp）
  * JwtStrategy 验签通过后才能拿到——不可信的 decode 结果不允许以此类型流转
