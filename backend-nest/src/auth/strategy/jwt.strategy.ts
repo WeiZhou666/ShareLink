@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { I18nService } from 'nestjs-i18n';
 import { RedisService } from '../../redis/redis.service';
@@ -20,9 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private i18n: I18nService, // 401 消息走 i18n：I18nMiddleware 在守卫/策略之前解析请求语言
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromExtractors([
-        JwtStrategy.extractJwtFromCookie,
-      ]),
+      jwtFromRequest: (req) => JwtStrategy.extractJwtFromCookie(req),
       // JWT_SECRET 由 config/env-loader 保证在模块初始化前加载
       secretOrKey: process.env.JWT_SECRET!,
       ignoreExpiration: false,

@@ -72,9 +72,12 @@ export class GithubProvider implements OAuthProvider {
       },
     );
     if (raw.error) {
-      this.logger.warn(`GitHub token 交换失败：error=${raw.error}`, {
-        context: GithubProvider.name,
-      });
+      this.logger.warn(
+        `GitHub token 交换失败：error=${JSON.stringify(raw.error)}`,
+        {
+          context: GithubProvider.name,
+        },
+      );
       throw new UnauthorizedException(this.i18n.t('oauth.githubAuthFailed'));
     }
     return { accessToken: raw.access_token as string, raw };

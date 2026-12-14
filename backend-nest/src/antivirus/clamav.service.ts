@@ -18,7 +18,7 @@
  * 生产容器部署用服务名 clamav:3310——环境相关配置不进 config.yaml
  */
 import { Injectable } from '@nestjs/common';
-import { connect, Socket } from 'node:net';
+import { connect } from 'node:net';
 import type { Readable } from 'node:stream';
 
 export interface ScanResult {

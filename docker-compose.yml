@@ -88,7 +88,8 @@ services:
 
   backend:
     build: ./backend-nest
-    image: sharelink-backend:latest
+    # CI 推 GHCR 的镜像（deploy Job 构建推送）；build 保留 = 本地仍可 docker compose build 现场构建
+    image: ghcr.io/weizhou666/sharelink-backend:latest
     container_name: sharelink-prod-backend
     restart: unless-stopped
     depends_on:
@@ -128,7 +129,7 @@ services:
 
   frontend:
     build: ./frontend-vue
-    image: sharelink-frontend:latest
+    image: ghcr.io/weizhou666/sharelink-frontend:latest
     container_name: sharelink-prod-frontend
     restart: unless-stopped
     depends_on:

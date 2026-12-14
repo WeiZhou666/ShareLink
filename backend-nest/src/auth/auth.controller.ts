@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  Patch,
   Post,
   Req,
   Res,

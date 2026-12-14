@@ -169,8 +169,9 @@ export class ShareService {
   /**
    * 完成分享：上传收尾，分享对外可见
    * 返回值带 notifyReverseShareCreator（旧 API 契约）：本期未迁移邮件模板，恒为 undefined
+   * _reverseShareToken：旧契约保留的占位参数（本期未消费），_ 前缀豁免 no-unused-vars
    */
-  async complete(id: string, reverseShareToken?: string) {
+  async complete(id: string, _reverseShareToken?: string) {
     const share = await this.prisma.share.findUnique({
       where: { id },
       include: { files: true, recipients: true, reverseShare: true },
